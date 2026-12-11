@@ -36,34 +36,6 @@ open Base Cryptography.Bls Serialization.Ssz
 
 variable {preset : Preset} {config : Config} {checks : SignatureChecks}
 
-/-- A step of a chain keeps the genesis validators root.
-
-A slot keeps it, each upgrade that the slot reaches keeps it, and a block keeps it. -/
-theorem genesisValidatorsRoot_chainStep {x y : ForkedBeaconState preset}
-    (step : ChainStep config checks x y) :
-    y.state.genesisValidatorsRoot = x.state.genesisValidatorsRoot := by
-  cases step with
-  | slot computed =>
-    obtain ⟨advanced, advancedOk, upgraded⟩ := bind_ok_iff.mp computed
-    refine processUpgrades_induction_due
-      (property := fun forked => forked.state.genesisValidatorsRoot =
-        x.state.genesisValidatorsRoot)
-      (fun _ holds stepOk => (upgradeFrame_upgradeNext stepOk).genesisValidatorsRoot.trans holds)
-      ?_ upgraded
-    exact (advanceSlot_kept advancedOk).2.1
-  | block engine signed _ computed =>
-    obtain ⟨run, rfl⟩ := applySignedBlock_steps computed
-    have blockOk := run.processedOk
-    exact (frame_processBlock blockOk).genesisValidatorsRoot
-
-/-- Steps of a chain keep the genesis validators root of their first state. -/
-theorem genesisValidatorsRoot_chainSteps {x y : ForkedBeaconState preset}
-    (steps : Relation.ReflTransGen (ChainStep config checks) x y) :
-    y.state.genesisValidatorsRoot = x.state.genesisValidatorsRoot := by
-  induction steps with
-  | refl => rfl
-  | tail _ step ih => exact (genesisValidatorsRoot_chainStep step).trans ih
-
 /-- A run keeps the genesis validators root of its first state. -/
 theorem _root_.EthLib.Consensus.Run.genesisValidatorsRoot {g a : ForkedBeaconState preset}
     (run : Run config checks g a) :
@@ -76,6 +48,17 @@ theorem _root_.EthLib.Consensus.Run.forkVersions_ofConfig {g a : ForkedBeaconSta
     a.state.forkVersions.OfConfig config := by
   obtain ⟨hash, time, deposits, _, initialized⟩ := genesis
   exact forkVersions_ofConfig_of_genesis_chainSteps initialized run.chainSteps
+
+/-- A run from a genesis of deposits reaches only states that read one of two versions.
+
+At each epoch the state reads the version of its fork, or that of the consensus fork before it. -/
+theorem _root_.EthLib.Consensus.Run.versionAt_of_genesis {g a : ForkedBeaconState preset}
+    (genesis : Genesis config checks g) (run : Run config checks g a) (epoch : Epoch) :
+    a.state.forkVersions.versionAt epoch = config.forkVersion a.fork ∨
+      ∃ previous first, config.nextConsensusFork previous = some (a.fork, first) ∧
+        a.state.forkVersions.versionAt epoch = config.forkVersion previous := by
+  obtain ⟨hash, time, deposits, _, initialized⟩ := genesis
+  exact versionAt_of_genesis_chainSteps initialized run.chainSteps epoch
 
 /-- The state before a block of the run has the genesis validators root of the run. -/
 theorem CheckSite.genesisValidatorsRoot {g a : ForkedBeaconState preset}
