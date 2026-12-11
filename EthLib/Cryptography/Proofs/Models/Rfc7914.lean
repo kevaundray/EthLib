@@ -3,22 +3,19 @@ module
 /-!
 # scrypt as RFC 7914 writes it
 
-The model follows [RFC 7914][rfc] §§3 to 6: Salsa20/8 Core, scryptBlockMix, scryptROMix and scrypt.
+The model follows [RFC 7914][rfc] §§3 to 6, and leaves out §7 (ASN.1) and the vectors of §§8 to 13.
 
-It leaves out the ASN.1 syntax of §7 and the test vectors of §§8 to 13.
+It imports nothing from the implementation, and takes HMAC-SHA-256 as the parameter `prf`.
 
-It imports nothing from the implementation, and it reads and writes numbers itself.
+It writes PBKDF2 from [RFC 8018 §5.2][pbkdf2], for the one iteration that §6 uses.
 
-HMAC-SHA-256 is its one piece from outside: scrypt takes it as the parameter `prf`.
-
-The model writes PBKDF2 of [RFC 8018 §5.2][pbkdf2] for the one iteration that §6 uses.
-
-It follows the published text of §§2, 5 and 6, which bounds `N` below `2^(128 * r / 8)`.
+It reads the Salsa20/8 words little-endian, by [§8 of the Salsa20 spec][salsa], which §3 cites.
 
 The model itself has no bound on `N`, `r`, `p` or `dkLen`; the theorems on the code carry them.
 
 [rfc]: https://www.rfc-editor.org/rfc/rfc7914#section-3
 [pbkdf2]: https://www.rfc-editor.org/rfc/rfc8018#section-5.2
+[salsa]: https://cr.yp.to/snuffle/spec.pdf
 -/
 
 @[expose] public section
@@ -101,7 +98,7 @@ def doubleRound (x : State) : State :=
 
 /-- Salsa20/8 Core of §3 on 64 octets.
 
-Word `i` of `in` is octets `4 i` to `4 i + 3`, least significant first, as Salsa20 reads them.
+Word `i` of `in` is octets `4 i` to `4 i + 3`, least significant first, by §8 of the Salsa20 spec.
 
 `for (i = 8;i > 0;i -= 2)` runs the body four times, and `out[i] = x[i] + in[i]`. -/
 def salsa (T : List UInt8) : List UInt8 :=

@@ -9,11 +9,11 @@ Not yet released.
 
 ### Proof additions
 
-- In Lean, scrypt equals a model of RFC 7914 §§3 to 6 written from its text, within the bounds of §2 (part of [#3636](https://github.com/ethereum/EthLib/issues/3636)).
-  `Cryptography/Proofs/Models/Rfc7914.lean` (new) holds the model, which imports nothing from the code and takes HMAC-SHA-256 as a parameter.
-  `salsa_toList_bytes` and `blockMixCore_toList` (new, `Cryptography/Proofs/Hash/Scrypt/Rfc7914.lean`) show that Salsa20/8 Core and BlockMix return the model's octets.
-  `romix_eq_ok_iff_spec` and `scrypt_eq_ok_iff_spec` (new, same file) show that ROMix and the derivation accept exactly within those bounds and then return what the model returns.
-  `pbkdf2Sha256_one_eq_ok_iff_spec` (new, same file) does the same for PBKDF2-HMAC-SHA256 with one iteration, and `hmacSha256` (new, same file) is the HMAC-SHA-256 of the code that the theorems pass to the model.
+- In Lean, scrypt equals a model of RFC 7914 §§3 to 6, within the bounds of §2, for a positive `r` and the input lengths that SHA-256 admits (part of [#3636](https://github.com/ethereum/EthLib/issues/3636)).
+  `Cryptography/Proofs/Models/Rfc7914.lean` (new) holds the model, which imports nothing from the code and takes HMAC-SHA-256 as a parameter; it reads the Salsa20/8 words little-endian, by §8 of the Salsa20 specification that RFC 7914 §3 cites.
+  `salsa208_eq_ok_iff_spec`, `blockMix_eq_ok_iff_spec`, `romix_eq_ok_iff_spec` and `scrypt_eq_ok_iff_spec` (new, `Cryptography/Proofs/Hash/Scrypt/Rfc7914.lean`) show that each step accepts exactly within those bounds and then returns what the model returns.
+  `salsa208Core_eq_spec`, `blockMixCore_eq_spec` and `romixCore_eq_spec` (new, same file) state the values on the code's states and blocks.
+  `pbkdf2Sha256_one_eq_ok_iff_spec` (new, same file) gives the acceptance and the value of PBKDF2-HMAC-SHA256 with one iteration, and `hmacSha256List` (new, same file) is `Hmac.hmacSha256` on octet lists, the function that the theorems pass to the model.
   The ASN.1 syntax of §7 and the test vectors of §§8 to 13 stay out.
   No existing statement changes.
 

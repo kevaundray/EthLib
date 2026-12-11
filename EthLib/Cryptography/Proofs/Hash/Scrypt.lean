@@ -390,7 +390,9 @@ theorem mixBlocks_ok_extract {input : ByteArray} {n r count : Nat} (positive : 0
 
 /-- A successful derivation runs the three steps of RFC 7914 §6, with the code's PBKDF2 and ROMix.
 
-It reads the steps from a derivation; no theorem gives the converse. -/
+It reads the steps from a derivation; no theorem gives the converse in this form.
+
+`Scrypt/Rfc7914.lean` gives it against a model of RFC 7914. -/
 theorem scrypt_steps {password salt key : ByteArray} {n r p length : Nat}
     (h : scrypt password salt n r p length = .ok key) :
     ∃ expanded mixed,

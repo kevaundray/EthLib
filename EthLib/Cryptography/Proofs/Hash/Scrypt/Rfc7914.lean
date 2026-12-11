@@ -25,7 +25,8 @@ open EthLib.Cryptography.Models
 
 namespace EthLib.Cryptography.Hash.Scrypt
 
-open EthLib.Base (rotl32 uint32OfBytes uint32Byte)
+open EthLib.Base (rotl32 uint32OfBytes uint32Byte byteArray_eq_of_toList
+  repeat_apply_eq_repeat_succ)
 
 /-! ## Words and the double round -/
 
@@ -83,22 +84,13 @@ theorem toModel_doubleRound (s : State) :
   cases s
   rfl
 
-/-- Iterating `f` once more applies it last as well as first. -/
-private theorem repeat_succ_apply {α : Type} (f : α → α) :
-    ∀ (n : Nat) (a : α), Nat.repeat f n (f a) = f (Nat.repeat f n a)
-  | 0, _ => rfl
-  | n + 1, a => by
-    show f (Nat.repeat f n (f a)) = f (f (Nat.repeat f n a))
-    rw [repeat_succ_apply f n a]
-
 /-- `n` double rounds of the code are `n` passes of the loop of RFC 7914 §3. -/
 theorem toModel_rounds (n : Nat) (s : State) :
     (rounds n s).toModel = Nat.repeat Rfc7914.doubleRound n s.toModel := by
   induction n generalizing s with
   | zero => rfl
   | succ n ih =>
-    rw [rounds, ih, toModel_doubleRound, repeat_succ_apply]
-    rfl
+    rw [rounds, ih, toModel_doubleRound, repeat_apply_eq_repeat_succ]
 
 /-- The core of the code adds each input word after the rounds, `out[i] = x[i] + in[i]`. -/
 theorem toModel_salsa208Core (s : State) :
@@ -173,17 +165,30 @@ theorem State.toList_bytes_ofBytes (bytes : ByteArray) (start : Nat)
     simp [State.bytes, State.ofBytes, EthLib.Base.uint32Byte_uint32OfBytes,
       ByteArray.getElem_eq_getElem_data]
 
-/-- Two byte strings with one list of bytes are one string. -/
-private theorem eq_of_toList {a b : ByteArray} (h : a.data.toList = b.data.toList) : a = b :=
-  ByteArray.ext (Array.toList_inj.mp h)
-
 /-! ## Salsa20/8 Core -/
 
 /-- The core of the code on a state is the model's Salsa20/8 Core on its octets, RFC 7914 §3. -/
-theorem salsa_toList_bytes (s : State) :
+theorem salsa208Core_eq_spec (s : State) :
     Rfc7914.salsa s.bytes.data.toList = (salsa208Core s).bytes.data.toList := by
   simp only [Rfc7914.salsa, State.leNum_bytes]
   rw [State.toList_bytes (salsa208Core s), toModel_salsa208Core]
+
+/-- Salsa20/8 of the code accepts exactly 64 octets, and then returns the model's Salsa20/8 Core.
+
+That holds for every input, RFC 7914 §3. -/
+theorem salsa208_eq_ok_iff_spec (input output : ByteArray) :
+    salsa208 input = .ok output ↔
+      input.size = 64 ∧ output.data.toList = Rfc7914.salsa input.data.toList := by
+  unfold salsa208
+  split
+  · rename_i whole
+    have same := State.toList_bytes_ofBytes input 0 (by omega)
+    rw [List.drop_zero, List.take_of_length_le (by simp; omega)] at same
+    rw [← same, salsa208Core_eq_spec, Except.ok.injEq]
+    exact ⟨fun h => ⟨whole, by rw [← h]⟩,
+      fun h => (byteArray_eq_of_toList h.2).symm⟩
+  · rename_i whole
+    simp [whole]
 
 /-! ## scryptBlockMix -/
 
@@ -217,7 +222,7 @@ private theorem blockMixLoop_toList (input : ByteArray) :
     let next := salsa208Core (previous.xor (State.ofBytes input (64 * i) (by omega)))
     -- The block that the code computes is the model's first block from `i`.
     have first : next.bytes.data.toList = ys input.data.toList previous.bytes.data.toList i 0 := by
-      rw [← salsa_toList_bytes, State.toList_bytes_xor, State.toList_bytes_ofBytes]
+      rw [← salsa208Core_eq_spec, State.toList_bytes_xor, State.toList_bytes_ofBytes]
       rfl
     have shift : ∀ j, ys input.data.toList previous.bytes.data.toList i (j + 1) =
         ys input.data.toList next.bytes.data.toList (i + 1) j := by
@@ -259,7 +264,7 @@ private theorem filter_range_parity (b : Nat) (hb : b < 2) :
     interval_cases b <;> simp
 
 /-- BlockMix of the code is the model's scryptBlockMix, RFC 7914 §4. -/
-theorem blockMixCore_toList (r : Nat) (positive : 0 < r) (input : MixBlock r) :
+theorem blockMixCore_eq_spec (r : Nat) (positive : 0 < r) (input : MixBlock r) :
     (blockMixCore r positive input).val.data.toList =
       Rfc7914.blockMix r input.val.data.toList := by
   have size := input.property
@@ -274,6 +279,22 @@ theorem blockMixCore_toList (r : Nat) (positive : 0 < r) (input : MixBlock r) :
   simp only [Nat.add_zero, ys_eq_blockMixY]
   rfl
 
+/-- BlockMix of the code accepts exactly `128 * r` octets for a positive `r`.
+
+It then returns the model's scryptBlockMix, RFC 7914 §4. -/
+theorem blockMix_eq_ok_iff_spec (input output : ByteArray) (r : Nat) :
+    blockMix input r = .ok output ↔
+      0 < r ∧ input.size = 128 * r ∧
+        output.data.toList = Rfc7914.blockMix r input.data.toList := by
+  unfold blockMix
+  by_cases positive : 0 < r
+  · by_cases whole : input.size = 128 * r
+    · simp only [positive, whole, dite_true, Except.ok.injEq, true_and]
+      rw [← blockMixCore_eq_spec r positive ⟨input, whole⟩]
+      exact ⟨fun h => by rw [h], fun h => (byteArray_eq_of_toList h).symm⟩
+    · simp [positive, whole]
+  · simp [positive]
+
 /-! ## scryptROMix -/
 
 /-- Step 2 of the model stores `V[j]` as BlockMix applied `j` times to the input. -/
@@ -284,8 +305,7 @@ private theorem fill_getD (r : Nat) :
   | _ + 1, _, 0, _ => rfl
   | count + 1, X, j + 1, h => by
     simp only [Rfc7914.romixFill, List.getD_cons_succ]
-    rw [fill_getD r count _ j (by omega), repeat_succ_apply]
-    rfl
+    rw [fill_getD r count _ j (by omega), repeat_apply_eq_repeat_succ]
 
 /-- Step 2 of the model ends with BlockMix applied `count` times to the input. -/
 private theorem fill_snd (r : Nat) :
@@ -293,8 +313,7 @@ private theorem fill_snd (r : Nat) :
       (Rfc7914.romixFill r count X).2 = Nat.repeat (Rfc7914.blockMix r) count X
   | 0, _ => rfl
   | count + 1, X => by
-    rw [Rfc7914.romixFill, fill_snd r count, repeat_succ_apply]
-    rfl
+    rw [Rfc7914.romixFill, fill_snd r count, repeat_apply_eq_repeat_succ]
 
 /-- Step 3 of the model repeats its pass `count` times. -/
 private theorem read_eq_repeat (r N : Nat) (V : List (List UInt8)) :
@@ -304,8 +323,7 @@ private theorem read_eq_repeat (r N : Nat) (V : List (List UInt8)) :
         count X
   | 0, _ => rfl
   | count + 1, X => by
-    rw [Rfc7914.romixRead, read_eq_repeat r N V count, repeat_succ_apply]
-    rfl
+    rw [Rfc7914.romixRead, read_eq_repeat r N V count, repeat_apply_eq_repeat_succ]
 
 /-- The exclusive or of the code over two strings of one length is the model's. -/
 private theorem toList_xorByteArray {a b : ByteArray} (h : a.size = b.size) :
@@ -352,11 +370,12 @@ private theorem repeat_map {α β : Type} {f : α → α} {g : β → β} (φ : 
     rw [step, repeat_map φ step n a]
 
 /-- ROMix of the code is the model's scryptROMix, RFC 7914 §5. -/
-theorem romixCore_toList (r : Nat) (positive : 0 < r) (n : Nat) (nonzero : 0 < n)
+theorem romixCore_eq_spec (r : Nat) (positive : 0 < r) (n : Nat) (nonzero : 0 < n)
     (input : MixBlock r) :
     (romixCore r positive n nonzero input).val.data.toList =
       Rfc7914.romix r n input.val.data.toList := by
-  have mix := repeat_map (fun x : MixBlock r => x.val.data.toList) (blockMixCore_toList r positive)
+  have mix :=
+    repeat_map (fun x : MixBlock r => x.val.data.toList) (blockMixCore_eq_spec r positive)
   rw [romixCore_eq_repeat, Rfc7914.romix, read_eq_repeat, fill_snd]
   -- Step 3 reads `V[j]`, BlockMix applied `j` times to the input, at `j` below `N`.
   have stored : (fun X => Rfc7914.blockMix r (Rfc7914.xorOctets X
@@ -366,7 +385,7 @@ theorem romixCore_toList (r : Nat) (positive : 0 < r) (n : Nat) (nonzero : 0 < n
     funext fun X => by rw [fill_getD r n _ _ (Nat.mod_lt _ nonzero)]
   rw [stored, repeat_map (fun x : MixBlock r => x.val.data.toList), mix]
   intro x
-  rw [blockMixCore_toList, toList_xorByteArray
+  rw [blockMixCore_eq_spec, toList_xorByteArray
     (by rw [x.property,
       (Nat.repeat (blockMixCore r positive) (integerify r x % n) input).property]),
     mix, integerify_eq_model]
@@ -383,9 +402,10 @@ theorem romix_eq_ok_iff_spec (input output : ByteArray) (n r : Nat) :
   · by_cases cost : validCost n r = true
     · by_cases whole : input.size = 128 * r
       · rw [romix_eq positive cost whole, Except.ok.injEq,
-          ← romixCore_toList r positive n (by have := (validCost_iff.mp cost).1; omega)
+          ← romixCore_eq_spec r positive n (by have := (validCost_iff.mp cost).1; omega)
             ⟨input, whole⟩]
-        exact ⟨fun h => ⟨positive, cost, whole, by rw [h]⟩, fun h => (eq_of_toList h.2.2.2).symm⟩
+        exact ⟨fun h => ⟨positive, cost, whole, by rw [h]⟩,
+          fun h => (byteArray_eq_of_toList h.2.2.2).symm⟩
       · unfold romix
         simp [positive, cost, whole]
     · unfold romix
@@ -395,9 +415,9 @@ theorem romix_eq_ok_iff_spec (input output : ByteArray) (n r : Nat) :
 
 /-! ## PBKDF2 with one iteration -/
 
-/-- HMAC-SHA-256 of the code on octet strings, the pseudorandom function that the model takes. -/
-def hmacSha256 (key message : List UInt8) : List UInt8 :=
-  (Hmac.mac Hmac.SHA256 ⟨key.toArray⟩ ⟨message.toArray⟩).toList
+/-- `Hmac.hmacSha256` of the code on octet lists, the pseudorandom function that the model takes. -/
+def hmacSha256List (key message : List UInt8) : List UInt8 :=
+  (Hmac.hmacSha256 ⟨key.toArray⟩ ⟨message.toArray⟩).toList
 
 /-- The code's little-endian octets are the model's. -/
 private theorem toList_toLE_eq_leBytes : ∀ (n x : Nat),
@@ -412,7 +432,7 @@ private theorem toList_blocks (password salt : ByteArray) :
     ∀ (count index : Nat) (out : ByteArray), index + count ≤ 2 ^ 32 →
       (Pbkdf2.blocks Hmac.SHA256 password salt 1 count index out).data.toList =
         out.data.toList ++ (List.range count).flatMap fun k =>
-          hmacSha256 password.data.toList (salt.data.toList ++ Rfc7914.int4 (index + k))
+          hmacSha256List password.data.toList (salt.data.toList ++ Rfc7914.int4 (index + k))
   | 0, _, _, _ => by simp [Pbkdf2.blocks]
   | count + 1, index, out, h => by
     rw [Pbkdf2.blocks, toList_blocks password salt count (index + 1) _ (by omega),
@@ -426,11 +446,11 @@ private theorem toList_blocks (password salt : ByteArray) :
     -- The salt and `INT (i)`, four octets most significant first.
     have arg : salt ++ ⟨(EthLib.Base.ByteOrder.toBE 4 index).toArray⟩ =
         ⟨(salt.data.toList ++ Rfc7914.int4 index).toArray⟩ :=
-      eq_of_toList (by
+      byteArray_eq_of_toList (by
         simp only [ByteArray.data_append, Array.toList_append, Rfc7914.int4,
           ← toList_toLE_eq_leBytes, ← EthLib.Base.ByteOrder.toList_toBE]
         rfl)
-    simp only [Pbkdf2.block, Pbkdf2.prf, index32, arg, hmacSha256]
+    simp only [Pbkdf2.block, Pbkdf2.prf, index32, arg, hmacSha256List]
     rfl
 
 /-- PBKDF2-HMAC-SHA-256 of the code with one iteration is the model's, RFC 8018 §5.2.
@@ -441,7 +461,7 @@ theorem pbkdf2Sha256_one_eq_ok_iff_spec (password salt key : ByteArray) (length 
       (0 < length ∧ length ≤ Pbkdf2.MAX_LENGTH ∧ password.size < 2 ^ 61 ∧
         64 + salt.size + 4 < 2 ^ 61) ∧
       key.data.toList =
-        Rfc7914.pbkdf2One hmacSha256 password.data.toList salt.data.toList length := by
+        Rfc7914.pbkdf2One hmacSha256List password.data.toList salt.data.toList length := by
   rw [Pbkdf2.pbkdf2Sha256, Pbkdf2.derive_eq_ok_iff]
   simp only [Pbkdf2.MAX_LENGTH, Pbkdf2.HASH_LEN, Hmac.SHA256, Sha256.DIGEST_SIZE_BYTES,
     Sha256.BLOCK_SIZE_BYTES, Nat.one_pos, true_and]
@@ -449,7 +469,7 @@ theorem pbkdf2Sha256_one_eq_ok_iff_spec (password salt key : ByteArray) (length 
   have computed : 0 < length → length ≤ (2 ^ 32 - 1) * 32 →
       ((Pbkdf2.blocks Hmac.SHA256 password salt 1 ((length + 32 - 1) / 32) 1
         ByteArray.empty).extract 0 length).data.toList =
-      Rfc7914.pbkdf2One hmacSha256 password.data.toList salt.data.toList length := by
+      Rfc7914.pbkdf2One hmacSha256List password.data.toList salt.data.toList length := by
     intro _ long
     rw [ByteArray.data_extract, Array.toList_extract, List.extract_eq_take_drop, List.drop_zero,
       Nat.sub_zero, toList_blocks password salt _ 1 _ (by omega), Rfc7914.pbkdf2One]
@@ -459,7 +479,7 @@ theorem pbkdf2Sha256_one_eq_ok_iff_spec (password salt key : ByteArray) (length 
   · rintro ⟨bounds, rfl⟩
     exact ⟨bounds, computed bounds.1 bounds.2.1⟩
   · rintro ⟨bounds, listed⟩
-    exact ⟨bounds, eq_of_toList (listed.trans (computed bounds.1 bounds.2.1).symm)⟩
+    exact ⟨bounds, byteArray_eq_of_toList (listed.trans (computed bounds.1 bounds.2.1).symm)⟩
 
 /-! ## scrypt -/
 
@@ -489,11 +509,11 @@ theorem scrypt_eq_ok_iff_spec (password salt key : ByteArray) (n r p length : Na
       (0 < r ∧ (1 < n ∧ n.isPowerOfTwo ∧ n < 2 ^ (16 * r)) ∧
         0 < p ∧ p * 128 * r ≤ Pbkdf2.MAX_LENGTH ∧ 0 < length ∧ length ≤ Pbkdf2.MAX_LENGTH ∧
         password.size < 2 ^ 61 ∧ 64 + salt.size + 4 < 2 ^ 61) ∧
-      key.data.toList = Rfc7914.scrypt hmacSha256 password.data.toList salt.data.toList n r p
+      key.data.toList = Rfc7914.scrypt hmacSha256List password.data.toList salt.data.toList n r p
         length := by
   -- Every derivation that succeeds returns the model's key.
   have derived : ∀ {key : ByteArray}, scrypt password salt n r p length = .ok key →
-      key.data.toList = Rfc7914.scrypt hmacSha256 password.data.toList salt.data.toList n r p
+      key.data.toList = Rfc7914.scrypt hmacSha256List password.data.toList salt.data.toList n r p
         length := by
     intro key h
     obtain ⟨expanded, mixed, h1, size, h2, h3⟩ := scrypt_steps h
@@ -512,7 +532,7 @@ theorem scrypt_eq_ok_iff_spec (password salt key : ByteArray) (n r p length : Na
     exact ⟨scrypt_ok_iff.mp ⟨key, h⟩, derived h⟩
   · rintro ⟨bounds, listed⟩
     obtain ⟨key', h⟩ := scrypt_ok_iff.mpr bounds
-    rw [eq_of_toList (listed.trans (derived h).symm)]
+    rw [byteArray_eq_of_toList (listed.trans (derived h).symm)]
     exact h
 
 end EthLib.Cryptography.Hash.Scrypt
