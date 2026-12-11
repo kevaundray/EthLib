@@ -13,7 +13,7 @@ Not yet released.
   It gives `100 U <= 300 s + 2 SAFETY_DECAY T + 200 X`: a margin of about 26.7% when the excess `X` is zero, against about 23.3% for the envelope route.
   `X`, `activeSetPeriodExcess` (new, same file), holds the validators waiting for activation at `x`, which no churn bounds, and grows with the window when the balance churn at `x` is below the activation and exit churn cap.
   It still assumes that each justified set is an active set of a run from `x`.
-  `departureCharges_le_budget_of_guard` (new, same file) bounds the departure charges of every run from `x` by the departure budget read at `x`, and `run_joint_departures_budget_of_ceiling` (`Consensus/Proofs/DirectSafety/Apriori/Contracts/Ledger.lean`) is now public.
+  `departureCharges_le_budget_of_guard` (new, same file) bounds the departure charges of every run from `x` by `departureBudgetAt` plus `duePartialWithdrawals`, both read at `x`, and `run_joint_departures_budget_of_ceiling` (`Consensus/Proofs/DirectSafety/Apriori/Contracts/Ledger.lean`) is now public.
 
 - In Lean, `onPayloadAttestationMessage_of_getPtcAssignment_of_dutySigned` (new, `Consensus/Proofs/HonestPtcSeat.lean`) shows that, from Gloas, the handler takes the message of a PTC member that signs under the state of its duty, when that state, the state of the block and their common state are at one fork (part of [#3636](https://github.com/ethereum/EthLib/issues/3636)).
   `signAtEpoch_eq_of_versionAt` (new, `Consensus/Proofs/HonestValidator.lean`) gives one signature at an epoch in two states that read one fork version there and one genesis validators root.
