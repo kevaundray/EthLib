@@ -9,6 +9,13 @@ Not yet released.
 
 ### Proof additions
 
+- In Lean, `matchBlocks_of_text` and `decodeEra_emptyOffset` (new, `Consensus/Proofs/History/Era.lean`) show that EthLib's reading of empty slots in era files agrees with the SlotIndex text wherever the text reads a block, and reads no block that is not there (part of [#3636](https://github.com/ethereum/EthLib/issues/3636)).
+  `IsEmptyOffsetText` and `textIndexedSlots` (new, same file) model the reading of the text, in which only an offset of 0 marks an empty slot.
+  `isEmptyOffset_iff_text` and `indexedSlots_eq_textIndexedSlots` (new, same file) show that the two readings agree unless an offset other than 0 points at the Version record of its group.
+  `decodeEra_emptyOffset` shows that, in an accepted file, an entry that marks an empty slot points at the header of the index record or of the Version record.
+  `lt_of_recordStarts_zip` (new, `Serialization/Proofs/E2store.lean`) shows that each record of an e2store file starts after every record before it.
+  No existing statement changes.
+
 - In Lean, `transport_writeMessage_readMessage_writeMessage` and `transport_readMessage_writeMessage_readMessage` (new, `Networking/Proofs/Noise/Handshake.lean`) show that each peer's Noise XX transport succeeds after message 3 (part of [#3636](https://github.com/ethereum/EthLib/issues/3636)).
   Their keys are the two HKDF outputs of the chaining key that mixes `ee`, `es` and `se`.
   The remote ephemeral key in them is the first 32 bytes of message 2 for the initiator and of message 1 for the responder.
