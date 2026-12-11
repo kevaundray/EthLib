@@ -9,6 +9,11 @@ Not yet released.
 
 ### Proof additions
 
+- In Lean, `accountable_safety_of_activeSetRuns_of_period` (new, `Consensus/Proofs/DirectSafety/ActiveSetPeriod.lean`) derives the weak subjectivity period from the accountable safety bound on active sets, from Electra and before Gloas, under the a priori guard (part of [#3636](https://github.com/ethereum/EthLib/issues/3636)).
+  It gives `100 U <= 300 s + 2 SAFETY_DECAY T + 200 X`: a margin of about 26.7% with no excess, against about 23.3% for the envelope route, though the excess `X` here holds the validators waiting for activation at `x`, which no churn bounds.
+  It still assumes that each justified set is an active set of a run from `x`.
+  `departureCharges_le_budget_of_guard` (new, same file) bounds the departure charges of every run from `x` by the departure budget read at `x`, and `run_joint_departures_budget_of_ceiling` (`Consensus/Proofs/DirectSafety/Apriori/Contracts/Ledger.lean`) is now public.
+
 - In Lean, `finality_after_leakRun` (new, `Consensus/Proofs/PlausibleLivenessLeak.lean`) shows that finality can resume after an inactivity leak that stays within one fork, at every fork from Altair (part of [#3636](https://github.com/ethereum/EthLib/issues/3636)).
   Either some epoch of the leak run does not leak or raises the finalized epoch, or an honest run of the voters from its end finalizes the next epoch.
   No voter becomes slashable in that run.
