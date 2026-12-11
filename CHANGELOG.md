@@ -14,7 +14,7 @@ Not yet released.
   `salsa208_eq_ok_iff_spec`, `blockMix_eq_ok_iff_spec`, `romix_eq_ok_iff_spec` and `scrypt_eq_ok_iff_spec` (new, `Cryptography/Proofs/Hash/Scrypt/Rfc7914.lean`) give each step on bytes: what it accepts, exactly, and its value.
   `salsa208Core_eq_spec`, `blockMixCore_eq_spec` and `romixCore_eq_spec` (new, same file) state the values on the code's states and blocks.
   `pbkdf2Sha256_one_eq_ok_iff_spec` (new, same file) gives the acceptance and the value of PBKDF2-HMAC-SHA256 with one iteration, and `hmacSha256List` (new, same file) is `Hmac.hmacSha256` on octet lists, the function that the theorems pass to the model.
-  They write the bounds on `p` and `dkLen` as §2 does, `(2^32 - 1) * 32`, and `MAX_LENGTH_eq_spec` (new, same file) shows that the code's `Pbkdf2.MAX_LENGTH` is that value.
+  `scrypt_eq_ok_iff_spec` writes the bounds on `p` and `dkLen`, and `pbkdf2Sha256_one_eq_ok_iff_spec` the bound on `dkLen`, with the value of §2, `(2^32 - 1) * 32`, and `MAX_LENGTH_eq_spec` (new, same file) shows that the code's `Pbkdf2.MAX_LENGTH` is that value.
   The ASN.1 syntax of §7 and the test vectors of §§8 to 13 stay out.
   No existing statement changes.
 
