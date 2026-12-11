@@ -68,6 +68,7 @@ public import EthLib.Consensus.Proofs.DirectSafety.ConsolidationPool
 public import EthLib.Consensus.Proofs.DirectSafety.CountPath
 public import EthLib.Consensus.Proofs.DirectSafety.DepartureQueue
 public import EthLib.Consensus.Proofs.DirectSafety.ExitCarry
+public import EthLib.Consensus.Proofs.DirectSafety.FfgAccountableSafety
 public import EthLib.Consensus.Proofs.DirectSafety.FfgWeightChange
 public import EthLib.Consensus.Proofs.DirectSafety.FundingBlock
 public import EthLib.Consensus.Proofs.DirectSafety.FundingEpoch
@@ -79,6 +80,7 @@ public import EthLib.Consensus.Proofs.DirectSafety.IntervalBounds
 public import EthLib.Consensus.Proofs.DirectSafety.LeakBudget
 public import EthLib.Consensus.Proofs.DirectSafety.LossBudgetFork
 public import EthLib.Consensus.Proofs.DirectSafety.LeakFloor
+public import EthLib.Consensus.Proofs.DirectSafety.PayloadAttestationCalls
 public import EthLib.Consensus.Proofs.DirectSafety.IntervalFunding
 public import EthLib.Consensus.Proofs.DirectSafety.DepositProofOfPossession
 public import EthLib.Consensus.Proofs.DirectSafety.RiseBudget
