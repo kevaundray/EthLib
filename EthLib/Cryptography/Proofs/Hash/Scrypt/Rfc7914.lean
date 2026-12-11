@@ -453,17 +453,22 @@ private theorem toList_blocks (password salt : ByteArray) :
     simp only [Pbkdf2.block, Pbkdf2.prf, index32, arg, hmacSha256List]
     rfl
 
+/-- The code's longest PBKDF2-HMAC-SHA-256 output is the bound of RFC 7914 §2, `(2^32 - 1) * hLen`.
+
+There `hLen` is 32. -/
+theorem MAX_LENGTH_eq_spec : Pbkdf2.MAX_LENGTH = (2 ^ 32 - 1) * 32 := rfl
+
 /-- PBKDF2-HMAC-SHA-256 of the code with one iteration is the model's, RFC 8018 §5.2.
 
 It accepts exactly the output lengths of §5.2 and the inputs that SHA-256 admits. -/
 theorem pbkdf2Sha256_one_eq_ok_iff_spec (password salt key : ByteArray) (length : Nat) :
     Pbkdf2.pbkdf2Sha256 password salt 1 length = .ok key ↔
-      (0 < length ∧ length ≤ Pbkdf2.MAX_LENGTH ∧ password.size < 2 ^ 61 ∧
+      (0 < length ∧ length ≤ (2 ^ 32 - 1) * 32 ∧ password.size < 2 ^ 61 ∧
         64 + salt.size + 4 < 2 ^ 61) ∧
       key.data.toList =
         Rfc7914.pbkdf2One hmacSha256List password.data.toList salt.data.toList length := by
   rw [Pbkdf2.pbkdf2Sha256, Pbkdf2.derive_eq_ok_iff]
-  simp only [Pbkdf2.MAX_LENGTH, Pbkdf2.HASH_LEN, Hmac.SHA256, Sha256.DIGEST_SIZE_BYTES,
+  simp only [Pbkdf2.maxLength, Hmac.SHA256, Sha256.DIGEST_SIZE_BYTES,
     Sha256.BLOCK_SIZE_BYTES, Nat.one_pos, true_and]
   -- Within the bounds the code takes the first `dkLen` octets of `l = CEIL (dkLen / 32)` blocks.
   have computed : 0 < length → length ≤ (2 ^ 32 - 1) * 32 →
@@ -507,7 +512,7 @@ It then returns the model's scrypt of §6, with HMAC-SHA-256 of the code as its 
 theorem scrypt_eq_ok_iff_spec (password salt key : ByteArray) (n r p length : Nat) :
     scrypt password salt n r p length = .ok key ↔
       (0 < r ∧ (1 < n ∧ n.isPowerOfTwo ∧ n < 2 ^ (16 * r)) ∧
-        0 < p ∧ p * 128 * r ≤ Pbkdf2.MAX_LENGTH ∧ 0 < length ∧ length ≤ Pbkdf2.MAX_LENGTH ∧
+        0 < p ∧ p * 128 * r ≤ (2 ^ 32 - 1) * 32 ∧ 0 < length ∧ length ≤ (2 ^ 32 - 1) * 32 ∧
         password.size < 2 ^ 61 ∧ 64 + salt.size + 4 < 2 ^ 61) ∧
       key.data.toList = Rfc7914.scrypt hmacSha256List password.data.toList salt.data.toList n r p
         length := by
@@ -529,9 +534,9 @@ theorem scrypt_eq_ok_iff_spec (password salt key : ByteArray) (n r p length : Na
     rwa [toList_extract, toList_extract] at mixedBlock
   constructor
   · intro h
-    exact ⟨scrypt_ok_iff.mp ⟨key, h⟩, derived h⟩
+    exact ⟨MAX_LENGTH_eq_spec ▸ scrypt_ok_iff.mp ⟨key, h⟩, derived h⟩
   · rintro ⟨bounds, listed⟩
-    obtain ⟨key', h⟩ := scrypt_ok_iff.mpr bounds
+    obtain ⟨key', h⟩ := scrypt_ok_iff.mpr (MAX_LENGTH_eq_spec ▸ bounds)
     rw [byteArray_eq_of_toList (listed.trans (derived h).symm)]
     exact h
 
