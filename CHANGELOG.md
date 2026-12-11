@@ -9,6 +9,12 @@ Not yet released.
 
 ### Proof additions
 
+- In Lean, `isValidIndexedAttestation_atFork_of_signerKeys` (new, `Consensus/Proofs/Transition/ValidatorKeys.lean`) shows that an indexed attestation valid in a state of one fork is valid in a state of a later fork, carried to that fork's form (part of [#3636](https://github.com/ethereum/EthLib/issues/3636)).
+  It takes the conditions of `isValidIndexedAttestation_of_signerKeys` on the keys of the signers, the fork version at the target epoch and the genesis validators root, and that theorem now follows from it.
+  `IndexedAttestation.atFork` (new, same file) carries the attestation with its indices, data and signature, and `maxAttesters_le_of_le` (new, same file) shows that the bound on the indices grows to a later fork when a slot has a committee.
+  `processAttesterSlashing_eq_noneSlashed_iff_of_signerKeys_atFork` (new, `Consensus/Proofs/DirectSafety/Includable.lean`) applies it to a slashing whose two attestations were checked at earlier forks.
+  No existing statement changes.
+
 - In Lean, `transport_writeMessage_readMessage_writeMessage` and `transport_readMessage_writeMessage_readMessage` (new, `Networking/Proofs/Noise/Handshake.lean`) show that each peer's Noise XX transport succeeds after message 3 (part of [#3636](https://github.com/ethereum/EthLib/issues/3636)).
   Their keys are the two HKDF outputs of the chaining key that mixes `ee`, `es` and `se`.
   The remote ephemeral key in them is the first 32 bytes of message 2 for the initiator and of message 1 for the responder.
