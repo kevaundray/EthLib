@@ -15,6 +15,94 @@ Not yet released.
   `processAttesterSlashing_eq_noneSlashed_iff_of_signerKeys_atFork` (new, `Consensus/Proofs/DirectSafety/Includable.lean`) applies it to a slashing whose two attestations were checked at other forks.
   No existing statement changes.
 
+- In Lean, `pad_bits`, `padded_bits`, `inputWord_bits` and `inputWords_bits` (new, `Cryptography/Proofs/Hash/Sha512.lean`) state the SHA-512 padding of FIPS 180-4 §5.1.2 and the word split of §5.2.2 on bit strings (part of [#3636](https://github.com/ethereum/EthLib/issues/3636)).
+  `Spec.bitPad` (new, same file) is the padding on bits with blocks of 1024 bits and 128 length bits, and `messageBits_lengthBytes` (new, same file) reads the 128 length bits.
+  `Padding.bitPad` (new, `Cryptography/Proofs/Hash/Padding.lean`) is the padding of §5.1 on bits for any block size and any positive length size up to it.
+  `Padding.pad_bits` (new, same file) proves that the padding of bytes is that padding on bits, given length bytes that hold the low bits of the bit length.
+  The `pad_bits` of SHA-256 and of SHA-512 follow from it.
+  `Padding.find_paddingBits` (new, same file) gives the number of zero bits for a message of whole bytes, and `Padding.paddingZeros_whole` (new, same file) that the padding fills whole blocks.
+  No statement changes, apart from the move that Changes that break callers lists.
+
+- In Lean, the byte specification of a DER ECDSA signature agrees with the general DER reader (part of [#3636](https://github.com/ethereum/EthLib/issues/3636)).
+  `isEcdsaSignature_iff_exact` (new, `Serialization/Proofs/Der.lean`) shows that `IsEcdsaSignature r s signature` holds exactly when r and s lie in [1, 2 ^ 256) and the general reader reads the whole input as one SEQUENCE of two INTEGERs.
+  `natural` must read these INTEGERs as r and s.
+  No existing statement changes.
+
+- In Lean, `DirectSafety.twoRunsAggregateAnyFailProbabilityOn_signedPayloadCalls_le_coCdhAdvantage_of_blockCount_le` (new, `Consensus/Proofs/DirectSafety/SignedCallsForgeryStep.lean`) bounds the probability that an aggregate, header or payload attestation call of two runs wins at the oracle's hashes, in one deposit game, for one forger (part of [#3636](https://github.com/ethereum/EthLib/issues/3636)).
+  It reads the calls among `DirectSafety.TwoRuns.signedPayloadCalls` (new, same file), the signed calls with the payload attestation calls from Gloas.
+  It assumes a bound `B` on the blocks of the shared, left and right runs of the forger's output, and counts each key every time a call lists it.
+  It also assumes that `2 * (qD + 2 * K) + 1` is at most the scalar field order, and its forger decides the win and reads each deposit classically, as SOUNDNESS.md says.
+  Applying it to Ethereum relies on the deposit game's two assumptions in SOUNDNESS.md, A4.
+  `DirectSafety.exists_winsOn_signedPayloadCalls_of_not_bls` (new, same file) shows that a forgery that EthLib's checks accept on any of these calls is a winning call at concrete hashes.
+  `DirectSafety.TwoRuns.payloadAttestationCalls`, `DirectSafety.TwoRuns.payloadAttestationCallList` and `DirectSafety.TwoRunsAggregateForgery.signedPayloadCallList` (new, same file) are the set and the lists that it reads.
+  `DirectSafety.TwoRunsAggregateForgery.mem_signedCallList`, `DirectSafety.TwoRunsAggregateForgery.mem_signedPayloadCallList`, `DirectSafety.TwoRunsAggregateForgery.signedCallList_bounds` and `DirectSafety.TwoRunsAggregateForgery.signedPayloadCallList_bounds` (new, same file) show that the lists hold the calls and bound them and their keys.
+  `Run.payloadAttestationCallList` (new, `Consensus/Proofs/DirectSafety/PayloadAttestationCalls.lean`) lists the payload attestation calls of a run by replaying each block through its operations, and `Run.mem_payloadAttestationCallList` (new, same file) shows that it holds them all, so `Run.payloadAttestationCalls_finite` (new, same file) shows the set finite.
+  `Run.length_payloadAttestationCallList_le` and `Run.keys_size_le_of_mem_payloadAttestationCallList` (both new, same file) bound the list by `MAX_PAYLOAD_ATTESTATIONS` calls per block and each call by `PTC_SIZE` keys.
+  `DirectSafety.keys_size_le_of_indexedPayloadCall` (new, same file) bounds the keys of one call, and `DirectSafety.TwoRuns.keyCount_payloadAttestationCallList_le` (new, `Consensus/Proofs/DirectSafety/SignedCallsForgeryStep.lean`) the keys of the list of two runs.
+  `DirectSafety.exists_winsOn_of_not_bls_aggregateSoundOn` (new, `Consensus/Proofs/DirectSafety/SignedAggregateForgery.lean`) turns a failed aggregate check on any calls with deposits into a winning call among any set that holds them, and the existing aggregate form now reads it.
+  `DirectSafety.TwoRunsAggregateForgery.exists_hasDeposit_of_left_or_right` and `DirectSafety.TwoRunsAggregateForgery.WinsOn.mono` (both new, same file) lift a deposit of either run to the two runs, and a win among some calls to a win among more.
+  The deposit and win lemmas of the aggregate, header and payload attestation calls read them.
+  `DirectSafety.checkCall` (new, `Consensus/Proofs/DirectSafety/Signatures.lean`) is the call of an aggregate check.
+  The existing `DirectSafety.indexedCall` is now its instance, with its type and the statement of `DirectSafety.indexedCall_eq_some_iff` unchanged, and `DirectSafety.indexedPayloadCall` (new, same file) is the payload instance.
+  `DirectSafety.size_of_checkCall_eq_some` (new, same file) counts one key for each signer, and both key bounds of one call read it.
+  `DirectSafety.TwoRuns.of_mem_stepList` (new, `Consensus/Proofs/DirectSafety/SignedForgery.lean`) gives a value of the list of two runs each property of the values of every run's list, and both key counts read it.
+  `Run.of_mem_stepList` (new, `Consensus/Proofs/Transition/Trace.lean`) gives each value of a run's list a property that each block's values have, and the key bounds of the aggregate and payload attestation lists read it.
+  The body of the definition `DirectSafety.payloadAttestationCalls` changes, as listed under changes that break callers.
+
+- In Lean, the simplified SWU map of the hash to G2 equals a model of RFC 9380 §6.6.2, for every square root that is correct on the squares (part of [#3636](https://github.com/ethereum/EthLib/issues/3636)).
+  `Cryptography/Proofs/Models/Rfc9380Sswu.lean` (new) holds the model over any field, with `Models.Rfc9380Sswu.map_mul_self`, `Models.Rfc9380Sswu.isSquare_g_x` and `Models.Rfc9380Sswu.isSquare_g_x1_or_x2`: over a finite field, with `Z` not a square and `g(B / (Z A))` a square, the map always gives a point of the curve.
+  These theorems need no `A ≠ 0`, though at `A = 0` the model divides by zero as Lean does and is not the RFC's map.
+  `Models.Rfc9380Sswu.map_eq_of_sqrt` (same file) shows that the point does not depend on the square root when `sgn0` tells a root from its negation.
+  `Models.Rfc9380Sswu.g_x2` (same file) gives `g(x2) = Z^3 u^6 g(x1)` for `A ≠ 0` and away from the exceptional case, and `Models.Rfc9380Sswu.isSquare_mul_of_not_isSquare` that two non-squares of a finite field multiply to a square.
+  `SignedRoot.signed_neg` and `SignedRoot.signed_eq_of_mul_self_eq` (new, `Cryptography/Proofs/SignedRoot.lean`) show that step 9 gives one value for both roots of a square; the model and the hash to G2 both read them.
+  `Affine.simpleSwu_eq_map_of_sqrt` (new, `Cryptography/Proofs/Bls/SimpleSwuModel.lean`) ties the map as written to the model on `E'`, through `Z_not_isSquare` and `isSquare_g_exceptional` (new, same file), and `swuX1_eq_spec`, `swuX2_eq_spec` and `swuG_eq_spec` (new, same file) equate `x1`, `x2` and `g` with the model's.
+  `sgn0_eq_spec` (new, same file) shows that the library's `sgn0` is `Models.Rfc9380Sswu.sgn0Fp2`, `sgn0` of §4.1 for `m = 2`.
+  `Affine.simpleSwu_eq_map_rfc` (new, same file) states the map with that `sgn0` and the constants of §8.8.2 as the RFC writes them, which `Z_eq_spec`, `Aprime_eq_spec` and `Bprime_eq_spec` (new, same file) prove equal to the library's.
+  `simpleSwu_eq_map_rfc` (new, same file) states the same of the specification's map, read in affine coordinates, and `bprime_ne_zero` (new, same file) states that `B'` is not zero.
+  The 3-isogeny of Appendix E.3 has no model yet.
+  `affine_of_sqrt_x1`, `affine_of_sqrt_x2` and `aprime_ne_zero` (`Cryptography/Proofs/Bls/HashToCurve.lean`) become public, with their statements unchanged, `exists_sqrt_swuG_exceptional` (new, same file) gives the root of the exceptional case, and `sgn0_neg_ne` (new, same file) states that `sgn0` tells `y` from `-y`.
+
+- In Lean, `onPayloadAttestationMessage_of_getPtcAssignment_of_dutySigned` (new, `Consensus/Proofs/HonestPtcSeat.lean`) shows that, from Gloas, the handler takes the message of a PTC member that signs under the state of its duty, when that state, the state of the block and their common state are at one fork (part of [#3636](https://github.com/ethereum/EthLib/issues/3636)).
+  `signAtEpoch_eq_of_versionAt` (new, `Consensus/Proofs/HonestValidator.lean`) gives one signature at an epoch in two states that read one fork version there and one genesis validators root.
+  `SigningContextKept.of_chainSteps` (new, `Consensus/Proofs/Transition/SigningContextKept.lean`) builds the signing context from chain steps that start and end at one fork.
+  No existing statement changes; two lemmas move, as Changes that break callers lists.
+
+- In Lean, `Evm.prepareCreation_eq_ok` (new, `Execution/Proofs/Evm/Call/MessageCall.lean`) states what a successful start of a creation gives, on each side of Spurious Dragon (part of [#3635](https://github.com/ethereum/EthLib/issues/3635)).
+  From Spurious Dragon, the start wipes the storage of the address, records it as created and raises its nonce; before, it stops after the record.
+  `Evm.incrementNonce_eq_of_prepareCreation` (new, same file) gives the raise of the nonce from Spurious Dragon, and `Evm.prepareCreation_ne_error` (new, same file) states that the start never fails.
+  The 32 places in `Execution/Proofs/Evm/Call/` that unfolded the start, in 30 proofs, read them now.
+  `Evm.nonce_prepareCreation` moves from `Execution/Proofs/Evm/Call/Refund.lean` to `Execution/Proofs/Evm/Call/MessageCall.lean`, with an unchanged full name and statement.
+  `Evm.nonce_ne_zero_prepareCreation` (`Settled.lean`), `Evm.RebuildState.prepareCreation` (`Rebuild.lean`) and two private proofs in `NonceOrCode.lean` and `SlotSurplusRun.lean` read it in place of their own proofs of the same nonce.
+  No statement changes.
+
+- In Lean, `setEpochParticipation_eq` (new, `Consensus/Proofs/Transition/Operations.lean`) states the write of the flags of an epoch, the current or the previous, as one state (part of [#3635](https://github.com/ethereum/EthLib/issues/3635)).
+  The `if` on the epoch moves inside the two flag fields of that state.
+  The field of the epoch written gets the new flags, and the other field keeps its flags.
+  `sameSizes_setEpochParticipation` (same file), `frame_setEpochParticipation` (`Invariants.lean`) and 25 other proofs in 23 files under `Consensus/Proofs/` read it in place of their own split on the epoch.
+  Their statements do not change.
+
+- In Lean, a completion of the libp2p QUIC TLS handshake on a state reached from a start comes after a verified CertificateVerify and a checked Finished of the peer (part of [#3636](https://github.com/ethereum/EthLib/issues/3636)).
+  `Reachable` (new, `Networking/Proofs/Quic/Tls/Handshake.lean`) names the states that a start, then accepted steps of one endpoint, produce.
+  `Reachable.certificateVerify_verified` (new, same file) shows that on such a state that waits for the peer's Finished or is complete, the P-256 signature of the peer's CertificateVerify verified under the key of the peer's authenticated certificate.
+  The signed content is that of the peer's role, and hashes the transcript of a reachable state that waited for the message.
+  `Reachable.certificate_received` (new, same file) shows that this transcript ends with the peer's Certificate message, whose entries carry the chain.
+  `clientStep_completion_certificateVerify` and `serverStep_completion_certificateVerify` (new, same file) give that signature for each completion that a step returns on a reachable state, under the key of the certificate whose peer ID the completion reports.
+  `clientStep_completion_finished` and `serverStep_completion_finished` (new, same file) show, for every state, that a step completes only in the phase that waits for the peer's Finished, on a Finished that passes its check.
+  Reading this as possession of the key assumes that P-256 signatures cannot be forged, that SHA-256 is collision resistant, and that the verifier's random is fresh.
+  Handshake unforgeability and secrecy stay open.
+  No public statement changes.
+
+- In Lean, `Run.builderKeysDistinct` (new, `Consensus/Proofs/Transition/BuilderKeys.lean`) proves that a run with any signature checks keeps the keys of the builder registry distinct, from a start whose builder keys are distinct (part of [#3636](https://github.com/ethereum/EthLib/issues/3636)).
+  `BuilderKeysDistinct` (new, same file) states that no two builders share a key, and `BuilderKeysDistinct.of_lt` gives it for every state before Gloas.
+  A builder key may still equal a validator key.
+  `Run.builderKeysHold` (new, same file) keeps any law of the builder keys that the empty list meets and a new key with an accepted deposit signature keeps (`BuilderKeyLaw`, new).
+  `BuilderKeysHold` (new, same file) states that the keys of the builder registry meet a law, with one lemma for each step of a run.
+  `BuilderKeyLaw.keysPassValidation` and `BuilderKeyLaw.nodup` (new, same file) give the two laws, with `KeysPassValidation` (new) for the first.
+  `BuilderKeysValid`, new in this version, is now `BuilderKeysHold KeysPassValidation`, and `BuilderKeysValid.iff_forall_mem` (new, same file) gives its former form.
+  `Run.builderKeysValid` and the `BuilderKeysValid` theorems keep their statements, and all but `putBuilder` and `addBuilderToRegistry` now read the `BuilderKeysHold` lemmas.
+  `builderKeys` (new, `Consensus/Proofs/Transition/BuilderRequests.lean`) names the keys of the builder registry in order.
+  `findBuilderByPubkey_eq_none_iff` (new, `Consensus/Proofs/Transition/BuilderRequests.lean`) shows that the lookup of a key finds no builder exactly when no builder has the key.
+
 - In Lean, `versionAt_of_genesis_chainSteps` (new, `Consensus/Proofs/Transition/ForkVersions.lean`) shows that a state of a chain from the genesis state of deposits reads, at each epoch, the version of its fork or that of the consensus fork before it (part of [#3636](https://github.com/ethereum/EthLib/issues/3636)).
   `Run.versionAt_of_genesis` (new, `Consensus/Proofs/DirectSafety/Signatures.lean`) states the same for each state of a run from a genesis of deposits.
   `versionAt_ne_of_genesis_chainSteps` (new, `ForkVersions.lean`) states the consequence: such a state reads no third version at any epoch.
@@ -3040,6 +3128,22 @@ Not yet released.
   No other existing statement changes.
 
 ### Changes that break callers
+
+- In Lean, the reading of bytes as bits of FIPS 180-4 §3.1 moves from `Sha256.Spec` (`Cryptography/Proofs/Hash/Sha256.lean`) to `Padding` (`Cryptography/Proofs/Hash/Padding.lean`), so that the SHA-512 proofs share it (part of [#3636](https://github.com/ethereum/EthLib/issues/3636)).
+  `byteBits`, `messageBits`, `byteBits_zero`, `byteBits_length`, `byteBits_getElem`, `messageBits_eq`, `flatMap_byteBits_length`, `flatMap_byteBits_getElem`, `messageBits_append`, `messageBits_push`, `messageBits_length`, `messageBits_getElem`, `messageBits_replicate_zero` and `byteBits_delimiter` keep their statements in the new namespace.
+  `Sha256.Spec.find_padding_bits` is removed: `Padding.find_paddingBits` (new) gives the same count for 64-byte blocks and 8 length bytes.
+  `Sha256.Spec.bitPad` is now `Padding.bitPad 512 64`, the same function.
+  The statements of `pad_bits`, `padded_bits`, `inputWord_bits`, `inputWords_bits` and `messageBits_lengthBytes` (same SHA-256 file) read `Padding.messageBits` in place of `Spec.messageBits`, with the same meaning.
+
+- In Lean, `DirectSafety.payloadAttestationCalls` (`Consensus/Proofs/DirectSafety/Signatures.lean`) now holds the calls that `DirectSafety.indexedPayloadCall` (new, same file) gives for its accepted checks, so the reads of a call are written once (part of [#3636](https://github.com/ethereum/EthLib/issues/3636)).
+  `DirectSafety.indexedPayloadCall_eq_some_iff` (new, same file) gives the old form: the reads of the keys, the domain and the signing root succeed, and the call holds them with the signature.
+  So the set is the same, but a proof that builds or takes apart a member with the old anonymous constructor now goes through that lemma.
+  `DirectSafety.indexedCall` is now an instance of `DirectSafety.checkCall` (new, same file), so a proof that unfolds `DirectSafety.indexedCall` also unfolds `DirectSafety.checkCall`.
+
+- In Lean, `genesisValidatorsRoot_chainStep` and `genesisValidatorsRoot_chainSteps` move from `Consensus/Proofs/DirectSafety/Signatures.lean` to `Consensus/Proofs/Transition/ForkVersions.lean`, beside the other facts that chain steps keep, and out of the `DirectSafety` namespace.
+  Their statements are unchanged.
+
+  Migration: write `genesisValidatorsRoot_chainSteps` for `DirectSafety.genesisValidatorsRoot_chainSteps`, and `genesisValidatorsRoot_chainStep` for `DirectSafety.genesisValidatorsRoot_chainStep`, and import `EthLib.Consensus.Proofs.Transition.ForkVersions`.
 
 - In Lean, `consensusPairs` (`Consensus/Enr.lean`) takes attestation subnets of `config.ATTESTATION_SUBNET_COUNT` bits, the count of its own configuration, in place of a bit vector of any length.
   A record that it writes then holds an `attnets` entry that a reader of the same network reads back.

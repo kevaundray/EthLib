@@ -612,7 +612,25 @@ It assumes a message shorter than 2^61 - 323 bytes and a DST shorter than 2^61 -
 `hashToG2_eq_affine` and `mapToG2_eq_affine` (`Proofs/Bls/HashToCurveAffine.lean`) prove that the maps to the curve in Jacobian coordinates give the points of the SSWU map of §6.6.2 and the isogeny of Appendix E.3 as written.
 `hashToG2_toAffine_eq_affine` and `mapToG2_toAffine_eq_affine` give the same affine coordinates, so the same encodings.
 Those references (`HashToCurve.Affine`, `MapToCurve.Affine`) are transcriptions of the RFC in the proof modules.
-No theorem yet compares them with a model of RFC 9380 in Mathlib.
+The map onto `E'` equals a model of RFC 9380 §6.6.2 (`Proofs/Models/Rfc9380Sswu.lean`), which imports nothing from the implementation and works over any Mathlib field.
+Over a finite field, the model always finds a point of `y^2 = x^3 + A x + B` when `Z` is not a square and `g(B / (Z A))` is a square.
+Under the same conditions, its point does not depend on the square root chosen, when `sgn0` tells each nonzero root from its negation, as the library's `sgn0` does on `Fp2`.
+The RFC also asks that `A` and `B` be nonzero, that `Z` differ from `-1` and that `g(x) - Z` be irreducible; §6.6.2 lists the last two among the criteria for `Z` and gives no reason.
+The theorems on the point need none of these four, though the identity `g(x2) = Z^3 u^6 g(x1)` behind them needs `A ≠ 0`.
+The only step that needs a finite field is that two non-squares multiply to a square.
+In characteristic 2 every element is a square, so there the condition on `Z` never holds and the theorems say nothing.
+At `A = 0` the model divides by zero as Lean does, so there it is not the RFC's map; `aprime_ne_zero` and `bprime_ne_zero` (`Proofs/Bls/HashToCurve.lean`, `Proofs/Bls/SimpleSwuModel.lean`) show that `E'` meets both preconditions.
+For `E'` with `Z = -(2 + i)`, `Z` is not a square, since `-N(Z) = -5` is a square in `Fp` and `-1` is not, and `g(B' / (Z A'))` is a square, by its norm.
+`Affine.simpleSwu_eq_map_of_sqrt` (`Proofs/Bls/SimpleSwuModel.lean`) then states that the map as written gives the model's point for every choice of square root.
+The model also has `sgn0` of §4.1 for `m = 2` on pairs of `ZMod p`.
+The library's `sgn0` equals it through the map to `ZMod p` (`sgn0_eq_spec`).
+`Affine.simpleSwu_eq_map_rfc` states the map with that `sgn0` and with the constants of §8.8.2 written as the RFC writes them, `A' = 240 * I`, `B' = 1012 * (1 + I)` and `Z = -(2 + I)`.
+`simpleSwu_eq_map_rfc` (same file) states the same of the specification's map of Appendix F.2, read in affine coordinates, through `simpleSwu_eq_affine`.
+The field of both statements is still the library's `Fp2`, with `I` its element `(0, 1)`, whose square is `-1` by `Fp2.i_sq`; no theorem maps `Fp2` onto a field built in Mathlib.
+The model itself is the map of §6.6.2, not the straight-line form of Appendix F.2.
+No model covers the 3-isogeny of Appendix E.3.
+Its rational maps carry 13 constants of `Fp2`, and `Proofs/Bls/Isogeny.lean` checks them in the kernel only on the implementation's field.
+A model needs the same maps over a field of its own, with those constants and the curve identity proved there.
 
 `sign_ok` and `popProve_ok` (`Proofs/Bls/Signatures.lean`) prove that BLS signing never fails.
 `exists_aggregate_eq_error_iff` proves that aggregation fails exactly on an empty list, or on a signature that does not decode.
@@ -1293,7 +1311,21 @@ The corresponding client and server step lemmas establish these conditions when 
 
 `clientStep_peerId` and `serverStep_peerId` prove that every returned completion reports the peer ID of certificate authentication; the client result also equals its expected ID.
 Completion checks the saved chain again, so these identity theorems hold even for caller-constructed states.
-That is certificate validation only: a caller-built state in a Finished phase can complete without any CertificateVerify check, so proof of key possession rests on the steps of a state reached from initialization, which no theorem yet covers.
+That is certificate validation only: a caller-built state in a Finished phase can complete without any CertificateVerify check.
+`Reachable` (`Networking/Proofs/Quic/Tls/Handshake.lean`) names the states that a start, then accepted steps of one endpoint with one configuration, produce.
+`Reachable.certificateVerify_verified` (same file) proves that on such a state that waits for the peer's Finished or is complete, the signature of the peer's CertificateVerify verified under the key of the peer's authenticated certificate.
+The signed content is that of the peer's role, RFC 9846 §4.5.2.
+It hashes the transcript of a reachable state that waited for that message and held the same chain.
+The transcript of the state extends that transcript, then the message.
+`Reachable.certificate_received` (same file) proves that the transcript of such a waiting state ends with a Certificate message whose entries carry that chain.
+`clientStep_completion_certificateVerify` and `serverStep_completion_certificateVerify` give that signature for each completion that a step returns on a reachable state, under the key of the certificate whose peer ID the completion reports.
+`clientStep_completion_finished` and `serverStep_completion_finished` prove, for every state, that a step completes only in the phase that waits for the peer's Finished.
+The step's input is a Finished message that passes its check on the state before the step.
+So a completion on a reachable state comes after a verified signature under the key of the peer's certificate.
+Reading it as proof that the peer holds that key assumes that P-256 ECDSA signatures cannot be forged and that SHA-256 is collision resistant.
+Against replay, it also assumes that the random of the verifying endpoint is fresh in each handshake, while the model takes it from the configuration.
+These are computational assumptions, and no theorem here states them.
+No theorem proves handshake unforgeability or secrecy: that both endpoints saw one transcript, or that the traffic secrets stay secret.
 `completion_secrets_eq_of_inputs` proves that two completions with equal ECDHE secrets and equal hello and server-Finished transcript boundaries report equal schedule secrets.
 That is only the fact that the schedule is a function of those inputs; it does not prove that received key shares yield equal ECDHE secrets or that the peers saw one transcript.
 
@@ -1442,7 +1474,11 @@ With 1 to 33 content octets per INTEGER and three two-octet headers, the complet
 All three lengths use the short form (X.690 §§8.1.3.4 and 10.1).
 `decodeEcdsaScalars_eq_some_iff_isEcdsaSignature` proves that the reader returns (r, s) exactly when the entire input has this encoding for the pair.
 `IsEcdsaSignature.unique` proves that one byte string encodes at most one pair.
-This byte specification is written for ECDSA signatures alone, and no theorem relates it to the general DER reader of the same module.
+This byte specification is written for ECDSA signatures alone.
+`isEcdsaSignature_iff_exact` relates it to the general DER reader of the same module.
+For r and s in [1, 2 ^ 256), an input is a signature of `(r, s)` exactly when `exact 0x30` reads all of it as one SEQUENCE.
+`children` must then read the contents of that SEQUENCE as two values, and `natural` must read them as r and s.
+Without the range the two differ: the general reader also reads an INTEGER of 0, or of 2 ^ 256 or more, which the byte specification excludes.
 `decodeSignature_eq_ok_iff` (`Networking/Proofs/Libp2p/PeerId.lean`) proves that the identity decoder accepts exactly the encodings of r in [1, N) and s in [1, N/2], where N is the order of the secp256k1 group, and returns r and s.
 So each accepted pair r, s has exactly one byte encoding.
 `verify_sign` (`Networking/Proofs/Libp2p/PeerId.lean`) proves that a signature that a secret makes verifies under the key protobuf of that secret, since signing returns a low s that the strict decoder accepts.
@@ -1562,7 +1598,16 @@ It applies to any 128 bytes of a byte array, from any offset.
 It takes no bound on the length, since the code and the model compute the same length field.
 On a message of 2^128 bits or more, past the limit of FIPS 180-4 §1, both keep the low 128 bits of the length.
 The model takes the initial hash value as its own literal, and `interpret_initial` shows that the code's value equals it.
-The padding and the parsing are modelled on bytes; no theorem relates them to the bit strings of §5.1.2 and §5.2.2, as `padded_bits` does for SHA-256.
+`pad_bits` proves that the padding, read as bits, is the padding of §5.1.2 on the bit string of the message.
+That padding appends a 1 bit, then the fewest zero bits that bring the length to 896 modulo 1024, then the low 128 bits of the bit length.
+It needs no bound on the message, since the code also writes the low 128 bits of the bit length.
+`padded_bits` proves the same of the model.
+`inputWords_bits` reads a block of 128 bytes that starts at byte `start` of a byte array, as §5.2.2 parses a block.
+It proves that bit `i` from the left of word `t` is bit `8 start + 64 t + i` of the array.
+`inputWord_bits` states the same of one word of 8 bytes, from any byte of the array.
+SHA-256 and SHA-512 read bytes as bits with one definition (`Cryptography/Proofs/Hash/Padding.lean`).
+Their padding on bits is one definition of that file, taken at their block and length sizes.
+`Padding.pad_bits` proves the padding on bits once for both hashes, given length bytes that hold the low bits of the bit length.
 The Python suite checks SHA-512 against the short-message, long-message and Monte Carlo files of NIST CAVP.
 It checks HMAC-SHA-512 and PBKDF2-HMAC-SHA-512 against Wycheproof, and the seed against the 288 vectors that BIP-39 links.
 It checks the sentence of an entropy and its reverse against the 24 English vectors that BIP-39 links.
@@ -5861,7 +5906,16 @@ The theorem does not apply when no common state has the epoch of the slot inside
 
 When the block that the message names is from an earlier slot, the handler ignores the message and keeps the store.
 An honest member that has seen no block of its slot sends no message.
-`onPayloadAttestationMessage_of_getPtcAssignment` takes the signature under the state of the block, so a duty that signs under another state is not covered.
+`onPayloadAttestationMessage_of_getPtcAssignment` takes the signature under the state of the block.
+The honest validator guide does not name the state that a member signs under, so a member can sign under the state of its duty.
+From Gloas, `onPayloadAttestationMessage_of_getPtcAssignment_of_dutySigned` takes the signature under that state, when the state of the duty, the state of the block and their common state are all at one fork.
+From the state, a signature reads only the fork version at the epoch of the slot and the genesis validators root (`signAtEpoch_eq_of_versionAt`, `Consensus/Proofs/HonestValidator.lean`).
+Chain steps that start and end at one fork keep both (`SigningContextKept.of_chainSteps`, `Consensus/Proofs/Transition/SigningContextKept.lean`), so the two signatures are equal.
+The theorem takes no premise on the signing context: it builds both contexts from the chain steps that reach the state of the duty and the state of the block.
+The theorem does not apply when an upgrade lies between the common state and either of the two states.
+When both states are past the upgrade, `forkVersions_eq_of_fork` (`Consensus/Proofs/Transition/ForkVersions.lean`) gives them the same versions from a genesis of deposits, but no PTC theorem uses it.
+When the state of the duty is before an upgrade and the state of the block after it, the two can read different versions.
+At an epoch from that upgrade, the first reads the version before the upgrade and the second the version of the new fork, so the two signatures can differ.
 No theorem derives from the network model that the slot is inside the lookahead of a common state.
 
 `isAssignedToSyncCommittee_ok_iff` states when the sync committee seat check succeeds.
@@ -11027,14 +11081,30 @@ By `keyValidatePoint_of_isValidDepositMessageSignature`, a signature that either
 A new builder may take the position of a builder whose withdrawable epoch is at most the current epoch and whose balance is zero, and then that position holds the new key.
 Every other step keeps the key at each position of the builder registry.
 Top-ups, exits and withdrawals write only other fields of a builder, and the upgrade to Heze carries the registry.
-The proof reads no other check of those two steps.
-It does not read the builder credential prefix, or the lookup `findBuilderByPubkey`: a key that names no builder needs only the signature, and a known key stays as it is.
+For validity the proof needs no other check of those two steps.
+It does not need the builder credential prefix, or the lookup `findBuilderByPubkey`: a key that names no builder needs only the signature, and a known key stays as it is.
 It does not read which position `addBuilderToRegistry` picks (`getIndexForNewBuilder`, `isReusableBuilder`), or the 64-bit overflow checks of the index, the balance and the withdrawable epoch of a top-up.
 It does not read the amount; neither step checks a minimum.
 In the upgrade it does not read whether the key names a validator or a pending deposit kept so far.
 No theorem proves the converse: that a builder registry whose keys pass validation comes from such a run.
-No theorem outside `Consensus/Proofs/Transition/BuilderKeys.lean` uses `BuilderKeysValid`: the run theorems still read only `KeysValid`.
-It states key validation only: it does not state that builder keys are distinct, or that they differ from validator keys.
+
+`BuilderKeysDistinct` (same file) states that no two builders of the registry share a key.
+`Run.builderKeysDistinct` (same file) proves it at the end of a run with any signature checks whose start has distinct builder keys.
+A start before Gloas has no builder registry, so it meets that premise (`BuilderKeysDistinct.of_lt`).
+Both steps that add a builder look the key up first, and add it only when `findBuilderByPubkey` finds no builder.
+`findBuilderByPubkey_eq_none_iff` (`Consensus/Proofs/Transition/BuilderRequests.lean`) shows that the lookup finds none exactly when no position of the registry holds the key.
+So the new key differs from every key of the registry, whether it takes a reused position or comes at the end.
+A reused position drops the key it held, so the keys are distinct within each state but not tied to positions.
+Along a run, a position may hold several keys in turn.
+A dropped key may return at another position, through a new deposit whose signature the check accepts.
+This proof does not read the signature check, so it holds with every setting of the checks.
+Both results come from one induction over the run, `Run.builderKeysHold`, for any law of the list of keys that the empty list meets and a new key keeps (`BuilderKeyLaw`).
+A new key is one that the list lacks, with a deposit signature that the check accepts.
+No theorem outside `Consensus/Proofs/Transition/BuilderKeys.lean` uses `BuilderKeysValid` or `BuilderKeysDistinct`: the run theorems still read only `KeysValid`.
+A builder key may equal the key of a validator, and no theorem relates the keys of the two registries.
+After the fork to Gloas, [EIP-8282](https://eips.ethereum.org/EIPS/eip-8282#motivation) keys the two registries independently.
+EIP-8282 keeps the onboarding of EIP-7732 at the fork, which never converts the key of an existing or pending validator.
+Unlike EIP-7732, EthLib also keys the two registries independently at the fork, as the paragraph on `onboardDeposit` above records.
 
 From Gloas, builder payment settlement succeeds when an epoch has at least six slots.
 The registry must also be within its limit, and the sum of effective balances below `2^64`.
@@ -11432,6 +11502,8 @@ The two theorems of Casper FFG share one bullet, as do the signature theorems of
   The signed form of direct safety reads none of those aggregates, and of the single checks only those of slashed headers.
   The header calls have their own bound, `DirectSafety.twoRunsFailProbability_le_coCdhAdvantage`, in a game without a deposit oracle.
   The signed-call bound below also covers them, with the aggregate calls, in the deposit game.
+  A second bound below adds the payload attestation calls from Gloas.
+  No theorem covers the sync aggregates.
   No theorem proves the converse: that every win of `withCalls` is a winning aggregate call of the runs.
   The bound with a named call loses `log2 n + log2 q` bits against the co-Diffie-Hellman solver, and the runs-only bound loses `log2 n + log2 (q + H + 1)`.
   Applying that game to Ethereum still relies on two things outside the theorem.
@@ -11463,6 +11535,18 @@ The two theorems of Casper FFG share one bullet, as do the signature theorems of
   `Run.blocks_le_slots` bounds the blocks of the forger's runs only at `B = 3 * 2^64`, and no theorem gives a smaller `B`.
   At that `B` on the mainnet preset, `H` is about `2^73`, so the bound loses about `log2 n + 73` bits.
   The signed-call bound covers no single check other than those of slashed headers, and no aggregate of sync committees or payload attestations.
+  From Gloas the aggregate check also reads each payload attestation, and its call goes into the same game.
+  `DirectSafety.twoRunsAggregateAnyFailProbabilityOn_signedPayloadCalls_le_coCdhAdvantage_of_blockCount_le` (`Consensus/Proofs/DirectSafety/SignedCallsForgeryStep.lean`) bounds the aggregate, header and payload attestation calls of two runs in one deposit game, for one forger.
+  Its list replays each block through its operations and lists the call of each payload attestation that the fold reaches and whose reads succeed.
+  Here `H` also adds `B` times the limit on payload attestations of a block.
+  `K` adds `B` times that limit times `PTC_SIZE`, the most keys of a payload attestation call.
+  `DirectSafety.exists_winsOn_signedPayloadCalls_of_not_bls` (same file) turns a failure of the aggregate check on the aggregate or payload attestation calls, or of the header check on the header calls, into a winning call at concrete hashes.
+  In a run from a Phase 0 genesis of deposits, a key of a payload attestation call has its accepted deposit by `DirectSafety.payloadAttestationCalls_deposited`.
+  The same two assumptions apply, and the Ethereum domain types they name include `DOMAIN_PTC_ATTESTER`, under which a payload attestation is signed.
+  The same classical win test and the same classical deposit choice apply, and no theorem proves the converse.
+  At `B = 3 * 2^64` on the mainnet preset its `H` is still about `2^73`, since a block adds at most 4 calls to its 164.
+  Those are 132 aggregate calls, the limit before Electra, and 32 header calls.
+  It covers no single check other than those of slashed headers, and no aggregate of sync committees.
 - ECDSA: the bijection in the middle of the conversion `x_R mod n` is a uniform permutation, which the adversary evaluates in both directions.
   In ECDSA that bijection is the identity on integers below `2^256`, so the model idealises the conversion, as §4 of [Fersch, Kiltz and Poettering](https://doi.org/10.1145/2976749.2978413) does.
   The model draws the deterministic nonces of RFC 6979 as a random function of the message, so each message has one signature.
