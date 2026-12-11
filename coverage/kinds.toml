@@ -58,4 +58,6 @@ refinement = [
   "EthLib.Cryptography.Proofs.Exports.Keccak",
   # ChaCha20-Poly1305 of the specification against the model of RFC 8439.
   "EthLib.Cryptography.Proofs.ChaCha20Poly1305.Rfc8439",
+  # scrypt of the specification against the model of RFC 7914.
+  "EthLib.Cryptography.Proofs.Hash.Scrypt.Rfc7914",
 ]

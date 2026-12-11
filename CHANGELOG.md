@@ -9,6 +9,14 @@ Not yet released.
 
 ### Proof additions
 
+- In Lean, scrypt equals a model of RFC 7914 §§3 to 6 written from its text, within the bounds of §2 (part of [#3636](https://github.com/ethereum/EthLib/issues/3636)).
+  `Cryptography/Proofs/Models/Rfc7914.lean` (new) holds the model, which imports nothing from the code and takes HMAC-SHA-256 as a parameter.
+  `salsa_toList_bytes` and `blockMixCore_toList` (new, `Cryptography/Proofs/Hash/Scrypt/Rfc7914.lean`) show that Salsa20/8 Core and BlockMix return the model's octets.
+  `romix_eq_ok_iff_spec` and `scrypt_eq_ok_iff_spec` (new, same file) show that ROMix and the derivation accept exactly within those bounds and then return what the model returns.
+  `pbkdf2Sha256_one_eq_ok_iff_spec` (new, same file) does the same for PBKDF2-HMAC-SHA256 with one iteration, and `hmacSha256` (new, same file) is the HMAC-SHA-256 of the code that the theorems pass to the model.
+  The ASN.1 syntax of §7 and the test vectors of §§8 to 13 stay out.
+  No existing statement changes.
+
 - In Lean, `ciphInv_eq_spec` (new, `Cryptography/Proofs/Aes/Block.lean`) proves that the inverse ciphers of AES-128 and AES-256 equal a model of FIPS 197 §5.3, Algorithm 3, for every key and every block (part of [#3636](https://github.com/ethereum/EthLib/issues/3636)).
   The model builds its inverse S-box from the inverse of the affine map (5.3) and `b^254`, with no table.
   `invSbox_eq_spec` (new, same file) checks Table 6 against it, entry by entry, with the kernel.

@@ -184,7 +184,7 @@ The theorems below fix the ROMix table and its index, and ROMix in terms of Bloc
 
 They also show that mixing appends ROMix of each block, and that a derivation runs RFC 7914 §6.
 
-No theorem states the values of Salsa20/8 or BlockMix.
+`Scrypt/Rfc7914.lean` states the values of Salsa20/8 and BlockMix against a model of RFC 7914.
 -/
 
 /-- Integerify reads the last 64 bytes of its value as a little-endian number, RFC 7914 §5.

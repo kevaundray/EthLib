@@ -1582,8 +1582,19 @@ Step 3 is one iteration of PBKDF2-HMAC-SHA256 on the password, with the mixed bl
 It states the steps through the PBKDF2 and the ROMix of the code, so it inherits the limits below.
 Steps 1 and 3 restate the definition of scrypt, and only step 2 adds content.
 It goes one way: no theorem states that buffers meeting the three steps under the parameter conditions are a derivation.
-These theorems state ROMix in terms of BlockMix as the code computes BlockMix; no theorem states the values of Salsa20/8 or BlockMix.
-No theorem relates Salsa20/8, BlockMix or the derivation to an independent model of RFC 7914.
+These theorems state ROMix in terms of BlockMix as the code computes BlockMix.
+The theorems below state the values of Salsa20/8 and BlockMix, and the converse for the derivation, against a model.
+`Proofs/Models/Rfc7914.lean` models RFC 7914 §§3 to 6 from its text: Salsa20/8 Core as the 32 lines of the C code of §3, scryptBlockMix with the even blocks `Y[0], Y[2], ...` before the odd ones, scryptROMix and scrypt.
+It imports nothing from the code; its words are natural numbers, read from octets least significant first.
+Its scrypt runs PBKDF2 of RFC 8018 §5.2 with one iteration, and takes HMAC-SHA-256 as a parameter, its one piece from outside.
+`hmacSha256` (`Proofs/Hash/Scrypt/Rfc7914.lean`) supplies the HMAC-SHA-256 of the code, so the theorems inherit whatever that HMAC computes.
+`salsa_toList_bytes` and `blockMixCore_toList` (same file) prove that Salsa20/8 Core and BlockMix of the code return the model's octets, for every state and every block; `salsa208_ok_iff` and `blockMix_ok_iff` above give the inputs they accept.
+`romix_eq_ok_iff_spec` and `scrypt_eq_ok_iff_spec` prove that ROMix and the derivation accept exactly within the bounds of §2, and then return what the model returns.
+`pbkdf2Sha256_one_eq_ok_iff_spec` does the same for PBKDF2-HMAC-SHA256 with one iteration.
+The model itself has no bound on `N`, `r`, `p` or `dkLen`, and none on the octets that SHA-256 admits; the theorems carry the bounds of the code, `password.size < 2^61` and `64 + salt.size + 4 < 2^61` among them.
+The model follows the published text, which bounds `N` below `2^(128 * r / 8)`; reported errata 5971 to 5973 would drop that bound, and reported erratum 6452 rereads Integerify, but none of them is verified.
+It leaves out the ASN.1 syntax of §7 and the test vectors of §§8 to 13.
+Like the theorems above, these state what the definitions compute, not the memory-hardness of ROMix, the security of scrypt or its timing.
 The Python tests (`bindings/python/tests/hmac_kdf/test_password_kdf.py`) check the Salsa20/8, BlockMix, ROMix, PBKDF2-HMAC-SHA256 and scrypt vectors of RFC 7914 §§8 to 12.
 
 ### RIPEMD-160
